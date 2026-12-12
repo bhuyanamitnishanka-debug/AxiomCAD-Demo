@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Explore an interactive, illustrative AxiomCAD 3D engineering sandbox." />
+  <title>AxiomCAD | Public 3D Engineering Sandbox</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg-main: #faf7f0;
+      --bg-canvas: #f1f5f9;
+      --panel: #fff;
+      --accent: #f5b700;
+      --accent-light: #fff6d6;
+      --text-main: #1f2937;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-width: 320px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg-main);
+      color: var(--text-main);
+      font: 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    button { font: inherit; }
+    .topbar {
+      min-height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 8px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand, .top-actions { display: flex; align-items: center; gap: 10px; }
+    .logo {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border-radius: 8px;
+      background: var(--accent);
+      color: #111827;
+      font-size: 16px;
+      font-weight: 900;
+    }
+    .brand-name { font-size: 14px; }
+    .badge {
+      margin-left: 6px;
+      padding: 3px 8px;
+      border: 1px solid var(--accent);
+      border-radius: 12px;
+      background: var(--accent-light);
+      color: #92400e;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .btn, .preset-btn {
+      padding: 7px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--text-main);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn:hover, .preset-btn:hover { background: #f8fafc; }
+    .btn-yellow {
+      border-color: var(--accent);
+      background: var(--accent);
+      color: #111827;
+    }
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 12px;
+      padding: 12px;
+    }
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 18px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background: var(--panel);
+    }
+    .sec-title {
+      margin: 0 0 8px;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .6px;
+      text-transform: uppercase;
+    }
+    .preset-btn {
+      width: 100%;
+      margin-bottom: 6px;
+      text-align: left;
+    }
+    .preset-btn.active {
+      border-color: var(--accent);
+      background: var(--accent-light);
+    }
+    .readout, .pro-card {
+      padding: 11px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: #f8fafc;
+      line-height: 1.8;
+    }
+    .pro-card { background: var(--bg-main); line-height: 1.5; }
+    .muted { color: var(--text-muted); }
+    .viewport {
+      position: relative;
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      background-color: var(--bg-canvas);
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, .18) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, .18) 1px, transparent 1px);
+      background-size: 28px 28px;
+    }
+    #threeCanvas { display: block; width: 100%; height: 100%; }
+    .vp-toolbar {
+      position: absolute;
+      bottom: 14px;
+      left: 50%;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      max-width: calc(100% - 20px);
+      padding: 6px 10px;
+      transform: translateX(-50%);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, .95);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, .06);
+      white-space: nowrap;
+    }
+    .vp-toolbar button {
+      padding: 4px 6px;
+      border: 0;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-muted);
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .vp-toolbar button.active { background: var(--accent-light); color: #111827; }
+    .vp-toolbar input { width: 80px; accent-color: var(--accent); }
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 5;
+      display: none;
+      place-items: center;
+      padding: 16px;
+      background: rgba(15, 23, 42, .55);
+    }
+    .modal-bg.open { display: grid; }
+    .modal {
+      width: min(400px, 100%);
+      padding: 20px;
+      border-radius: 16px;
+      background: #fff;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, .2);
+      line-height: 1.5;
+    }
+    .modal h2 { margin: 0 0 8px; font-size: 17px; }
+    .modal p { margin: 0 0 14px; }
+    .modal-note {
+      margin-bottom: 14px;
+      padding: 10px;
+      border-radius: 8px;
+      background: var(--bg-main);
+    }
+    @media (max-width: 720px) {
+      body { height: 100dvh; }
+      .topbar { align-items: flex-start; flex-direction: column; }
+      .top-actions { flex-wrap: wrap; }
+      .workspace { grid-template-columns: 1fr; grid-template-rows: auto minmax(250px, 1fr); overflow: auto; }
+      .sidebar { gap: 12px; }
+      .vp-toolbar { gap: 4px; padding: 5px; }
+      .vp-toolbar input { width: 55px; }
+    }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.169.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.169.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">A</div>
+      <div>
+        <strong class="brand-name">AxiomCAD</strong>
+        <span class="badge">PUBLIC 3D SANDBOX</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="btn" id="btnStl">Download STL Preview</button>
+      <button class="btn" data-open-modal>Pro API information</button>
+      <button class="btn btn-yellow" data-open-modal>Request access</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div>
+        <h2 class="sec-title">Interactive Templates</h2>
+        <button class="preset-btn active" data-model="gearbox" aria-pressed="true">Planetary Gearbox</button>
+        <button class="preset-btn" data-model="hydro_dc" aria-pressed="false">Hydro Data Center</button>
+        <button class="preset-btn" data-model="robot_arm" aria-pressed="false">6-DOF Robotic Arm</button>
+
+        <h2 class="sec-title" style="margin-top:14px">Illustrative Readout</h2>
+        <div class="readout">
+          <div><strong>Material:</strong> <span id="readMat">Aluminum alloy (illustrative)</span></div>
+          <div><strong>Est. mass:</strong> <span id="readMass">5.2 kg (illustrative)</span></div>
+          <div><strong>Factor of safety:</strong> <span id="readFos">Not analyzed</span></div>
+        </div>
+      </div>
+      <div class="pro-card">
+        <strong style="display:block;margin-bottom:4px">Need production CAD/CAM exports?</strong>
+        <span class="muted">This public preview exports STL geometry only. Contact the project owner for information about other formats or API access.</span>
+        <button class="btn btn-yellow" style="width:100%;margin-top:9px" data-open-modal>Request access</button>
+      </div>
+    </aside>
+
+    <main class="viewport" aria-label="Interactive 3D model viewport">
+      <canvas id="threeCanvas" aria-label="Interactive 3D model"></canvas>
+      <div class="vp-toolbar">
+        <button id="btnWire" aria-pressed="false">Wireframe</button>
+        <span aria-hidden="true">|</span>
+        <label for="explodeSlider" class="muted">Explode</label>
+        <input type="range" id="explodeSlider" min="0" max="100" value="0" aria-label="Explode model" />
+        <span aria-hidden="true">|</span>
+        <button id="btnSection" aria-pressed="false">Section Cut</button>
+        <span aria-hidden="true">|</span>
+        <button id="btnReset">Reset View</button>
+      </div>
+    </main>
+  </div>
+
+  <div class="modal-bg" id="proModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <h2 id="modalTitle">AxiomCAD access</h2>
+      <p class="muted">This is a public, illustrative frontend demo. It does not connect to a production CAD/CAM API or issue API keys.</p>
+      <div class="modal-note">
+        Contact details for access requests have not been configured for this demo.
+      </div>
+      <button class="btn btn-yellow" id="closeModal" style="width:100%">Close</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+    import { STLExporter } from "three/addons/exporters/STLExporter.js";
+
+    const canvas = document.getElementById("threeCanvas");
+    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
+    renderer.localClippingEnabled = true;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+    const defaultCameraPosition = new THREE.Vector3(15, 12, 17);
+    camera.position.copy(defaultCameraPosition);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    scene.add(new THREE.AmbientLight(0xffffff, 1.4));
+    const light = new THREE.DirectionalLight(0xffffff, 1.8);
+    light.position.set(20, 30, 25);
+    scene.add(light);
+
+    const clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+    const group = new THREE.Group();
+    scene.add(group);
+    let meshes = [];
+    let sectionOn = false;
+    let wireOn = false;
+
+    function loadModel(type) {
+      const oldMaterials = new Set();
+      for (const mesh of meshes) {
+        group.remove(mesh);
+        mesh.geometry.dispose();
+        oldMaterials.add(mesh.material);
+      }
+      oldMaterials.forEach((material) => material.dispose());
+      meshes = [];
+
+      const clippingPlanes = sectionOn ? [clipPlane] : [];
+      const materials = {
+        dark: new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.55, roughness: 0.35, clippingPlanes, wireframe: wireOn }),
+        silver: new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.65, roughness: 0.3, clippingPlanes, wireframe: wireOn }),
+        yellow: new THREE.MeshStandardMaterial({ color: 0xf5b700, metalness: 0.35, roughness: 0.35, clippingPlanes, wireframe: wireOn }),
+        blue: new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.5, metalness: 0.1, roughness: 0.4, clippingPlanes, wireframe: wireOn })
+      };
+
+      let parts;
+      if (type === "hydro_dc") {
+        document.getElementById("readMat").textContent = "Concrete + aluminum (illustrative)";
+        document.getElementById("readMass").textContent = "15,000 t (illustrative)";
+        document.getElementById("readFos").textContent = "Not analyzed";
+        parts = [
+          { geometry: new THREE.BoxGeometry(3.4, 2.2, 6.8), material: materials.dark, position: [-5.8, 1.1, 0], direction: [-2, 0, 0] },
+          { geometry: new THREE.BoxGeometry(6.4, 0.6, 6.4), material: materials.blue, position: [0.4, -0.3, 0], direction: [0, -0.5, 0] },
+          { geometry: new THREE.BoxGeometry(6.6, 0.15, 6.6), material: materials.yellow, position: [0.4, 1.4, 0], direction: [0, 2.5, 0] },
+          { geometry: new THREE.ConeGeometry(3.1, 4, 20), material: materials.silver, position: [6.6, 2, -1.6], direction: [2, 0, -1] },
+          { geometry: new THREE.CylinderGeometry(0.8, 0.8, 6.2, 20), material: materials.dark, position: [6.6, -3.1, 1.8], direction: [2, -2, 0] }
+        ];
+      } else if (type === "robot_arm") {
+        document.getElementById("readMat").textContent = "Carbon fiber + aluminum (illustrative)";
+        document.getElementById("readMass").textContent = "11.6 kg (illustrative)";
+        document.getElementById("readFos").textContent = "Not analyzed";
+        parts = Array.from({ length: 6 }, (_, index) => {
+          const even = index % 2 === 0;
+          return {
+            geometry: even
+              ? new THREE.CylinderGeometry(1.1 - index * 0.08, 1.1 - index * 0.08, 1.8, 20)
+              : new THREE.BoxGeometry(1, 2.3, 1),
+            material: even ? materials.yellow : materials.dark,
+            position: [index * 0.9 - 2.2, index * 0.8 - 1.8, 0],
+            direction: [0, index * 0.45, 0]
+          };
+        });
+      } else {
+        document.getElementById("readMat").textContent = "Aluminum alloy (illustrative)";
+        document.getElementById("readMass").textContent = "5.2 kg (illustrative)";
+        document.getElementById("readFos").textContent = "Not analyzed";
+        parts = [
+          { geometry: new THREE.CylinderGeometry(1.4, 1.4, 3.2, 24), material: materials.yellow, position: [0, 0, 0], direction: [0, 0, 2.4], rotate: true },
+          { geometry: new THREE.CylinderGeometry(3.2, 3.2, 0.5, 24), material: materials.dark, position: [0, 0, -1.6], direction: [0, 0, -2.4], rotate: true },
+          { geometry: new THREE.CylinderGeometry(1.1, 1.1, 2.8, 20), material: materials.silver, position: [2.4, 0, 0], direction: [2.2, 0, 1], rotate: true },
+          { geometry: new THREE.TorusGeometry(4.2, 0.65, 16, 40), material: materials.dark, position: [0, 0, 0], direction: [0, 1.8, 0] },
+          { geometry: new THREE.CylinderGeometry(0.7, 0.7, 6.5, 20), material: materials.silver, position: [0, 0, 1.2], direction: [0, 0, 4], rotate: true },
+          { geometry: new THREE.CylinderGeometry(4.8, 4.8, 4.4, 32, 1, true), material: materials.blue, position: [0, 0, 0], direction: [0, -1.8, 0], rotate: true }
+        ];
+      }
+
+      for (const part of parts) {
+        const mesh = new THREE.Mesh(part.geometry, part.material);
+        if (part.rotate) mesh.rotation.x = Math.PI / 2;
+        mesh.position.set(...part.position);
+        mesh.userData.base = new THREE.Vector3(...part.position);
+        mesh.userData.direction = new THREE.Vector3(...part.direction);
+        group.add(mesh);
+        meshes.push(mesh);
+      }
+    }
+
+    document.querySelectorAll(".preset-btn").forEach((button) => {
+      button.addEventListener("click", () => {
+        document.querySelectorAll(".preset-btn").forEach((item) => {
+          item.classList.toggle("active", item === button);
+          item.setAttribute("aria-pressed", String(item === button));
+        });
+        document.getElementById("explodeSlider").value = "0";
+        loadModel(button.dataset.model);
+      });
+    });
+
+    document.getElementById("explodeSlider").addEventListener("input", (event) => {
+      const factor = Number(event.currentTarget.value) / 100;
+      meshes.forEach((mesh) => {
+        mesh.position.copy(mesh.userData.base).addScaledVector(mesh.userData.direction, factor);
+      });
+    });
+
+    const wireButton = document.getElementById("btnWire");
+    wireButton.addEventListener("click", () => {
+      wireOn = !wireOn;
+      wireButton.classList.toggle("active", wireOn);
+      wireButton.setAttribute("aria-pressed", String(wireOn));
+      meshes.forEach((mesh) => { mesh.material.wireframe = wireOn; });
+    });
+
+    const sectionButton = document.getElementById("btnSection");
+    sectionButton.addEventListener("click", () => {
+      sectionOn = !sectionOn;
+      sectionButton.classList.toggle("active", sectionOn);
+      sectionButton.setAttribute("aria-pressed", String(sectionOn));
+      loadModel(document.querySelector(".preset-btn.active").dataset.model);
+    });
+
+    document.getElementById("btnReset").addEventListener("click", () => {
+      camera.position.copy(defaultCameraPosition);
+      controls.target.set(0, 0, 0);
+      controls.update();
+      group.rotation.set(0, 0, 0);
+      document.getElementById("explodeSlider").value = "0";
+      meshes.forEach((mesh) => mesh.position.copy(mesh.userData.base));
+    });
+
+    document.getElementById("btnStl").addEventListener("click", () => {
+      const output = new STLExporter().parse(group, { binary: true });
+      const url = URL.createObjectURL(new Blob([output], { type: "application/octet-stream" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "AxiomCAD_Sandbox_Preview.stl";
+      link.click();
+      URL.revokeObjectURL(url);
+    });
+
+    const modal = document.getElementById("proModal");
+    document.querySelectorAll("[data-open-modal]").forEach((button) => {
+      button.addEventListener("click", () => modal.classList.add("open"));
+    });
+    document.getElementById("closeModal").addEventListener("click", () => modal.classList.remove("open"));
+    modal.addEventListener("click", (event) => {
+      if (event.target === modal) modal.classList.remove("open");
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") modal.classList.remove("open");
+    });
+
+    function resize() {
+      const { clientWidth, clientHeight } = canvas.parentElement;
+      if (!clientWidth || !clientHeight) return;
+      camera.aspect = clientWidth / clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(clientWidth, clientHeight, false);
+    }
+    window.addEventListener("resize", resize);
+    new ResizeObserver(resize).observe(canvas.parentElement);
+    loadModel("gearbox");
+    resize();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      controls.update();
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
